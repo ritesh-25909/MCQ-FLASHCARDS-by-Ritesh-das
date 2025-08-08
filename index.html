@@ -1,0 +1,764 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCQ Flashcards: Mechanical Properties of Fluids</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@500&family=Poppins:wght@400&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(180deg, #0a0a0a 0%, #1a0a2e 100%);
+            color: #fff;
+            font-family: 'Roboto', sans-serif;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+        .container {
+            flex: 1;
+            max-width: 400px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            padding: 20px;
+        }
+        .flashcard {
+            width: 350px;
+            height: 350px;
+            perspective: 1000px;
+            cursor: pointer;
+            margin: 0 auto;
+        }
+        .flashcard-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.6s ease-in-out;
+        }
+        .flashcard.flipped .flashcard-inner {
+            transform: rotateY(180deg);
+        }
+        .flashcard-front, .flashcard-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 15px;
+            box-sizing: border-box;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+            overflow: auto;
+        }
+        .flashcard-front {
+            background: #00f7ff;
+            color: #1e1e2f;
+        }
+        .flashcard-back {
+            background: #ffeb3b;
+            color: #1e1e2f;
+            transform: rotateY(180deg);
+            justify-content: center;
+        }
+        .flashcard-front:nth-child(odd), .flashcard-back:nth-child(odd) {
+            background: #00f7ff;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.7);
+        }
+        .flashcard-front:nth-child(even), .flashcard-back:nth-child(even) {
+            background: #ffeb3b;
+            box-shadow: 0 0 15px rgba(255, 235, 59, 0.7);
+        }
+        .flashcard-front h3 {
+            font-family: 'Roboto', sans-serif;
+            font-size: 1rem;
+            margin: 0 0 8px;
+            text-align: center;
+            line-height: 1.3;
+            word-wrap: break-word;
+        }
+        .flashcard-front ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 0.85rem;
+            width: 100%;
+        }
+        .flashcard-front ul li {
+            margin: 4px 0;
+            line-height: 1.2;
+            word-wrap: break-word;
+        }
+        .flashcard-back p {
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.9rem;
+            margin: 0;
+            text-align: center;
+            line-height: 1.3;
+            padding: 10px;
+        }
+        footer {
+            text-align: center;
+            padding: 20px 0;
+            background: #0a0a0a;
+            margin-top: 20px;
+        }
+        footer a {
+            margin: 0 15px;
+            display: inline-block;
+        }
+        footer svg {
+            width: 40px;
+            height: 40px;
+            fill: #00f7ff;
+            transition: fill 0.3s, transform 0.3s;
+        }
+        footer svg:hover {
+            fill: #ffeb3b;
+            transform: scale(1.2);
+        }
+        @media (max-width: 600px) {
+            .flashcard {
+                width: 100%;
+                max-width: 300px;
+                height: 300px;
+            }
+            .flashcard-front h3 {
+                font-size: 0.9rem;
+            }
+            .flashcard-front ul {
+                font-size: 0.8rem;
+            }
+            .flashcard-back p {
+                font-size: 0.85rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="stars"></canvas>
+    <div class="container">
+        <!-- Flashcard 1 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>What is a fluid?</h3>
+                    <ul>
+                        <li>A) A substance that maintains a fixed shape</li>
+                        <li>B) A substance that can flow and deforms continually under external force</li>
+                        <li>C) A substance with high rigidity</li>
+                        <li>D) A substance that cannot flow</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) A substance that can flow and deforms continually under external force</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 2 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Which of the following is NOT a property of an ideal fluid?</h3>
+                    <ul>
+                        <li>A) Incompressible</li>
+                        <li>B) Nonviscous</li>
+                        <li>C) Turbulent flow</li>
+                        <li>D) Steady flow</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> C) Turbulent flow</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 3 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>What is the SI unit of pressure?</h3>
+                    <ul>
+                        <li>A) Newton (N)</li>
+                        <li>B) Pascal (Pa)</li>
+                        <li>C) Joule (J)</li>
+                        <li>D) Watt (W)</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Pascal (Pa)</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 4 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The pressure exerted by a liquid column is given by:</h3>
+                    <ul>
+                        <li>A) P = hρg</li>
+                        <li>B) P = F/A</li>
+                        <li>C) P = mg/A</li>
+                        <li>D) All of the above</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> D) All of the above</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 5 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>What is atmospheric pressure at sea level typically expressed as in a mercury barometer?</h3>
+                    <ul>
+                        <li>A) 760 cm of Hg</li>
+                        <li>B) 76 mm of Hg</li>
+                        <li>C) 760 Torr</li>
+                        <li>D) 76 bar</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> C) 760 Torr</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 6 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Gauge pressure is defined as:</h3>
+                    <ul>
+                        <li>A) Absolute pressure + Atmospheric pressure</li>
+                        <li>B) Absolute pressure - Atmospheric pressure</li>
+                        <li>C) Atmospheric pressure - Absolute pressure</li>
+                        <li>D) Absolute pressure × Atmospheric pressure</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Absolute pressure - Atmospheric pressure</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 7 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>According to Pascal's law, pressure applied to an enclosed fluid is:</h3>
+                    <ul>
+                        <li>A) Transmitted only to the walls</li>
+                        <li>B) Transmitted equally and undiminished to every point</li>
+                        <li>C) Reduced at every point</li>
+                        <li>D) Increased at the walls only</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Transmitted equally and undiminished to every point</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 8 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>In a hydraulic lift, if the area of the output piston is larger than the input piston, the force is:</h3>
+                    <ul>
+                        <li>A) Reduced</li>
+                        <li>B) Amplified</li>
+                        <li>C) Unchanged</li>
+                        <li>D) Zero</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Amplified</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 9 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>What is the primary reason for the spherical shape of liquid drops?</h3>
+                    <ul>
+                        <li>A) Gravitational force</li>
+                        <li>B) Surface tension</li>
+                        <li>C) Viscosity</li>
+                        <li>D) Atmospheric pressure</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Surface tension</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 10 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The angle of contact for a liquid that wets a solid surface is:</h3>
+                    <ul>
+                        <li>A) Obtuse</li>
+                        <li>B) Acute</li>
+                        <li>C) 90°</li>
+                        <li>D) 180°</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Acute</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 11 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Surface tension is defined as:</h3>
+                    <ul>
+                        <li>A) Force per unit area</li>
+                        <li>B) Force per unit length</li>
+                        <li>C) Force per unit volume</li>
+                        <li>D) Pressure per unit area</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Force per unit length</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 12 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>What happens to the surface tension of water when a detergent is added?</h3>
+                    <ul>
+                        <li>A) Increases</li>
+                        <li>B) Decreases</li>
+                        <li>C) Remains unchanged</li>
+                        <li>D) Becomes zero</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Decreases</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 13 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The excess pressure inside a liquid drop is given by:</h3>
+                    <ul>
+                        <li>A) 2T/r</li>
+                        <li>B) T/r</li>
+                        <li>C) 4T/r</li>
+                        <li>D) T/2r</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) 2T/r</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 14 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Capillary rise occurs when the angle of contact is:</h3>
+                    <ul>
+                        <li>A) Obtuse</li>
+                        <li>B) Acute</li>
+                        <li>C) 90°</li>
+                        <li>D) 180°</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Acute</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 15 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The expression for capillary rise in a tube is:</h3>
+                    <ul>
+                        <li>A) h = 2T cosθ / rρg</li>
+                        <li>B) h = T cosθ / rρg</li>
+                        <li>C) h = 2T / rρg cosθ</li>
+                        <li>D) h = T / rρg</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) h = 2T cosθ / rρg</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 16 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>What is the critical velocity in fluid flow?</h3>
+                    <ul>
+                        <li>A) The velocity at which flow becomes turbulent</li>
+                        <li>B) The velocity at which flow stops</li>
+                        <li>C) The velocity at which pressure is maximum</li>
+                        <li>D) The velocity at which viscosity is zero</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) The velocity at which flow becomes turbulent</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 17 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Reynolds number indicates:</h3>
+                    <ul>
+                        <li>A) The transition from laminar to turbulent flow</li>
+                        <li>B) The pressure in a fluid</li>
+                        <li>C) The surface tension of a liquid</li>
+                        <li>D) The density of a fluid</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) The transition from laminar to turbulent flow</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 18 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Viscosity is the property of a fluid that:</h3>
+                    <ul>
+                        <li>A) Allows it to flow freely</li>
+                        <li>B) Causes resistance to relative motion between layers</li>
+                        <li>C) Prevents flow</li>
+                        <li>D) Increases with temperature in liquids</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Causes resistance to relative motion between layers</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 19 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The coefficient of viscosity is given by:</h3>
+                    <ul>
+                        <li>A) η = F / A(dv/dx)</li>
+                        <li>B) η = F A / (dv/dx)</li>
+                        <li>C) η = A(dv/dx) / F</li>
+                        <li>D) η = F / (dv/dx)</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) η = F / A(dv/dx)</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 20 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Terminal velocity is achieved when:</h3>
+                    <ul>
+                        <li>A) Viscous force equals gravitational force</li>
+                        <li>B) Net force on the object is zero</li>
+                        <li>C) Buoyant force is zero</li>
+                        <li>D) Velocity is maximum</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Net force on the object is zero</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 21 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The equation of continuity states that:</h3>
+                    <ul>
+                        <li>A) A₁v₁ = A₂v₂</li>
+                        <li>B) P₁ + ρgh = P₂</li>
+                        <li>C) v₁ = v₂</li>
+                        <li>D) A₁ = A₂</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) A₁v₁ = A₂v₂</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 22 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Bernoulli's principle is based on:</h3>
+                    <ul>
+                        <li>A) Conservation of mass</li>
+                        <li>B) Conservation of energy</li>
+                        <li>C) Conservation of momentum</li>
+                        <li>D) Conservation of volume</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Conservation of energy</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 23 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>In Bernoulli's equation, if velocity increases, the pressure:</h3>
+                    <ul>
+                        <li>A) Increases</li>
+                        <li>B) Decreases</li>
+                        <li>C) Remains constant</li>
+                        <li>D) Becomes zero</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Decreases</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 24 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The speed of efflux from an open tank is given by:</h3>
+                    <ul>
+                        <li>A) v = √(2gh)</li>
+                        <li>B) v = 2gh</li>
+                        <li>C) v = √(gh)</li>
+                        <li>D) v = gh</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) v = √(2gh)</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 25 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>A venturi tube is used to measure:</h3>
+                    <ul>
+                        <li>A) Surface tension</li>
+                        <li>B) Fluid flow speed</li>
+                        <li>C) Viscosity</li>
+                        <li>D) Density</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Fluid flow speed</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 26 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The dynamic lift of an airplane is due to:</h3>
+                    <ul>
+                        <li>A) Surface tension</li>
+                        <li>B) Bernoulli's principle</li>
+                        <li>C) Viscosity</li>
+                        <li>D) Pascal's law</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Bernoulli's principle</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 27 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>Why does a roof blow off during a storm?</h3>
+                    <ul>
+                        <li>A) High pressure above the roof</li>
+                        <li>B) Low pressure above the roof</li>
+                        <li>C) High viscosity of air</li>
+                        <li>D) Low density of air</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> B) Low pressure above the roof</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 28 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The surface tension of water at 20°C is:</h3>
+                    <ul>
+                        <li>A) 0.0727 N/m</li>
+                        <li>B) 0.4355 N/m</li>
+                        <li>C) 0.025 N/m</li>
+                        <li>D) 0.0632 N/m</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) 0.0727 N/m</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 29 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>The angle of contact for mercury with clean glass is:</h3>
+                    <ul>
+                        <li>A) 0°</li>
+                        <li>B) 26°</li>
+                        <li>C) 107°</li>
+                        <li>D) 140°</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> D) 140°</p>
+                </div>
+            </div>
+        </div>
+        <!-- Flashcard 30 -->
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+            <div class="flashcard-inner">
+                <div class="flashcard-front">
+                    <h3>A hydraulic lift is designed to lift heavy objects of maximum mass 2000 kg. The area of cross-section of the piston carrying the load is 2.25 × 10⁻² m². What is the maximum pressure the piston would have to bear?</h3>
+                    <ul>
+                        <li>A) 0.8711 × 10⁶ N/m²</li>
+                        <li>B) 0.5862 × 10⁷ N/m²</li>
+                        <li>C) 0.4869 × 10⁵ N/m²</li>
+                        <li>D) 0.3271 × 10⁴ N/m²</li>
+                    </ul>
+                </div>
+                <div class="flashcard-back">
+                    <p><strong>Answer:</strong> A) 0.8711 × 10⁶ N/m²</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer>
+        <a href="https://www.instagram.com/scie.nceanimator?utm_source=ig_web_button_share_sheet&igsh=MTllNWU1bmtydTJ3MQ==" target="_blank">
+            <svg viewBox="0 0 24 24">
+                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.948-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+            </svg>
+        </a>
+        <a href="https://whatsapp.com/channel/0029Vb5vGJp59PwYUO6GIn3G" target="_blank">
+            <svg viewBox="0 0 24 24">
+                <path d="M19.05 4.91A9.816 9.816 0 0 0 12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01zm-7.01 15.24c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a7.892 7.892 0 0 1-1.21-4.22c0-4.38 3.56-7.93 7.93-7.93 2.12 0 4.11.83 5.61 2.34 1.5 1.5 2.34 3.49 2.34 5.61 0 4.38-3.56 7.93-7.93 7.93zm4.31-5.69c-.24-.12-1.43-.71-1.65-.79-.22-.08-.38-.12-.55.12-.17.24-.67.79-.82.95-.15.17-.31.2-.55.08-.24-.12-1.01-.5-1.93-1.59-.71-.86-1.19-1.92-1.33-2.16-.14-.24-.02-.37.1-.49.11-.12.24-.31.36-.47.12-.16.16-.28.24-.47.08-.2.04-.37-.02-.53-.06-.16-.55-1.32-.76-1.81-.2-.49-.41-.42-.55-.42h-.47c-.16 0-.43.04-.65.24-.22.2-.83.81-.83 1.98 0 1.17.83 2.3 1 2.46.14.16 1.77 2.67 4.29 3.74.6.26 1.06.41 1.42.53.6.2 1.14.17 1.57.1.48-.08 1.43-.58 1.63-1.14.2-.55.2-1.02.14-1.12-.06-.1-.22-.16-.47-.28z"/>
+            </svg>
+        </a>
+        <a href="https://youtube.com/@meme__1004?si=IIrX5mtiv8hwpaTt" target="_blank">
+            <svg viewBox="0 0 24 24">
+                <path d="M23.5 6.5c-.3-1.1-1.1-1.9-2.2-2.2C19.6 4 12 4 12 4s-7.6 0-9.3.3c-1.1.3-1.9 1.1-2.2 2.2C0 8.3 0 12 0 12s0 3.7.5 5.5c.3 1.1 1.1 1.9 2.2 2.2 1.7.3 9.3.3 9.3.3s7.6 0 9.3-.3c1.1-.3 1.9-1.1 2.2-2.2.5-1.8.5-5.5.5-5.5s0-3.7-.5-5.5zm-14 8V9.5l6 2.5-6 2.5z"/>
+            </svg>
+        </a>
+    </footer>
+    <script>
+        // Starfield animation
+        const canvas = document.getElementById('stars');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const stars = [];
+        const numStars = 100;
+
+        for (let i = 0; i < numStars; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                radius: Math.random() * 1.5 + 0.5,
+                speed: Math.random() * 0.5 + 0.2
+            });
+        }
+
+        function animateStars() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#fff';
+            stars.forEach(star => {
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                ctx.fill();
+                star.y += star.speed;
+                if (star.y > canvas.height) star.y = 0;
+            });
+            requestAnimationFrame(animateStars);
+        }
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        animateStars();
+    </script>
+</body>
+</html>
